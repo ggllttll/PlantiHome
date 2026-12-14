@@ -190,7 +190,6 @@ export default function AdminContent({
   onCambiarEstadoPedido,
   onImprimir,
   onImprimirPedido,
-  onPerfilGuardado,
   usuarios,
   roles,
   onCambiarRol,
