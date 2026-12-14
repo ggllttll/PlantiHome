@@ -920,7 +920,10 @@ export default function AdminContent({
                 {accesos.map((a) => (
                   <tr key={a.id} className="border-t">
                     <td className="whitespace-nowrap p-3">
-                      {String(a.fechaHora)}
+                      {new Date(a.fechaHora).toLocaleString("es-BO", {
+                        timeZone: "America/La_Paz",
+                        hour12: true,
+                      })}
                     </td>
 
                     <td className="p-3">
