@@ -47,11 +47,11 @@ interface AdminContentProps {
 const dinero = (n: number) => `Bs ${n.toFixed(2)}`;
 const estadosSiguientes = (estado: string): string[] => {
   const transiciones: Record<string, string[]> = {
-    "Pendiente": ["Pendiente", "En preparación", "Cancelado"],
+    Pendiente: ["Pendiente", "En preparación", "Cancelado"],
     "En preparación": ["En preparación", "Enviado", "Cancelado"],
-    "Enviado": ["Enviado", "Entregado"],
-    "Entregado": ["Entregado"],
-    "Cancelado": ["Cancelado"],
+    Enviado: ["Enviado", "Entregado"],
+    Entregado: ["Entregado"],
+    Cancelado: ["Cancelado"],
   };
   return transiciones[estado] || [estado];
 };
@@ -112,7 +112,6 @@ function EstadoPedidoDeslizante({
     </div>
   );
 }
-
 
 function UsuarioRolRow({
   usuario,
@@ -248,19 +247,35 @@ export default function AdminContent({
     if (vista === "seguridad") void cargarAccesos();
   }, [vista]);
   if (vista === "dashboard") {
-    const estados = ["Pendiente", "En preparación", "Enviado", "Entregado", "Cancelado"];
+    const estados = [
+      "Pendiente",
+      "En preparación",
+      "Enviado",
+      "Entregado",
+      "Cancelado",
+    ];
     const meses = Array.from({ length: 6 }, (_, i) => {
       const d = new Date();
       d.setDate(1);
       d.setMonth(d.getMonth() - (5 - i));
-      return { year: d.getFullYear(), month: d.getMonth(), label: d.toLocaleDateString("es-BO", { month: "short" }) };
+      return {
+        year: d.getFullYear(),
+        month: d.getMonth(),
+        label: d.toLocaleDateString("es-BO", { month: "short" }),
+      };
     });
     const ventasMensuales = meses.map((m) => ({
       ...m,
-      total: pedidos.filter((p) => {
-        const fecha = new Date(`${p.fecha}T12:00:00`);
-        return p.estado === "Entregado" && fecha.getFullYear() === m.year && fecha.getMonth() === m.month;
-      }).reduce((s, p) => s + p.total, 0),
+      total: pedidos
+        .filter((p) => {
+          const fecha = new Date(`${p.fecha}T12:00:00`);
+          return (
+            p.estado === "Entregado" &&
+            fecha.getFullYear() === m.year &&
+            fecha.getMonth() === m.month
+          );
+        })
+        .reduce((s, p) => s + p.total, 0),
     }));
     const pedidosMensuales = meses.map((m) => ({
       ...m,
@@ -270,16 +285,25 @@ export default function AdminContent({
       }).length,
     }));
     const vendidos = new Map<string, number>();
-    pedidos.filter((p) => p.estado !== "Cancelado").forEach((p) =>
-      (p.detalles || []).forEach((d) => vendidos.set(d.nombre, (vendidos.get(d.nombre) || 0) + d.cantidad)),
-    );
-    const topPlantas = [...vendidos.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+    pedidos
+      .filter((p) => p.estado !== "Cancelado")
+      .forEach((p) =>
+        (p.detalles || []).forEach((d) =>
+          vendidos.set(d.nombre, (vendidos.get(d.nombre) || 0) + d.cantidad),
+        ),
+      );
+    const topPlantas = [...vendidos.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
     const maxVentas = Math.max(1, ...ventasMensuales.map((m) => m.total));
     const maxPedidos = Math.max(1, ...pedidosMensuales.map((m) => m.total));
     const maxVendidos = Math.max(1, ...topPlantas.map(([, n]) => n));
     const stockBajo = plantasActivas.filter((p) => p.stock < 5).length;
     const stockNormal = plantasActivas.length - stockBajo;
-    const maxEstado = Math.max(1, ...estados.map((e) => pedidos.filter((p) => p.estado === e).length));
+    const maxEstado = Math.max(
+      1,
+      ...estados.map((e) => pedidos.filter((p) => p.estado === e).length),
+    );
 
     return (
       <>
@@ -301,14 +325,30 @@ export default function AdminContent({
           <section className="rounded-xl border bg-white p-5">
             <h3 className="font-bold">Plantas por categoría</h3>
             <div className="mt-5 space-y-4">
-              {categorias.filter((c) => c.activo).map((c) => {
-                const n = plantasActivas.filter((p) => p.categoria === c.nombre).length;
-                const pct = plantasActivas.length ? (n / plantasActivas.length) * 100 : 0;
-                return <div key={c.id}>
-                  <div className="mb-1 flex justify-between text-sm"><span>{c.nombre}</span><b>{n}</b></div>
-                  <div className="h-3 rounded-full bg-slate-100"><div className="h-3 rounded-full bg-emerald-600" style={{ width: `${pct}%` }} /></div>
-                </div>;
-              })}
+              {categorias
+                .filter((c) => c.activo)
+                .map((c) => {
+                  const n = plantasActivas.filter(
+                    (p) => p.categoria === c.nombre,
+                  ).length;
+                  const pct = plantasActivas.length
+                    ? (n / plantasActivas.length) * 100
+                    : 0;
+                  return (
+                    <div key={c.id}>
+                      <div className="mb-1 flex justify-between text-sm">
+                        <span>{c.nombre}</span>
+                        <b>{n}</b>
+                      </div>
+                      <div className="h-3 rounded-full bg-slate-100">
+                        <div
+                          className="h-3 rounded-full bg-emerald-600"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
             </div>
           </section>
 
@@ -317,56 +357,134 @@ export default function AdminContent({
             <div className="mt-5 space-y-3">
               {estados.map((e) => {
                 const n = pedidos.filter((p) => p.estado === e).length;
-                return <div key={e}>
-                  <div className="mb-1 flex justify-between text-sm"><span>{e}</span><b>{n}</b></div>
-                  <div className="h-3 rounded-full bg-slate-100"><div className="h-3 rounded-full bg-amber-500" style={{ width: `${(n / maxEstado) * 100}%` }} /></div>
-                </div>;
+                return (
+                  <div key={e}>
+                    <div className="mb-1 flex justify-between text-sm">
+                      <span>{e}</span>
+                      <b>{n}</b>
+                    </div>
+                    <div className="h-3 rounded-full bg-slate-100">
+                      <div
+                        className="h-3 rounded-full bg-amber-500"
+                        style={{ width: `${(n / maxEstado) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                );
               })}
             </div>
           </section>
 
           <section className="rounded-xl border bg-white p-5">
             <h3 className="font-bold">Ventas de los últimos 6 meses</h3>
-            <p className="mt-1 text-xs text-slate-500">Solo se consideran pedidos entregados.</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Solo se consideran pedidos entregados.
+            </p>
             <div className="mt-5 space-y-3">
-              {ventasMensuales.map((m) => <div key={`${m.year}-${m.month}`}>
-                <div className="mb-1 flex justify-between text-sm"><span className="capitalize">{m.label} {m.year}</span><b>{dinero(m.total)}</b></div>
-                <div className="h-3 rounded-full bg-slate-100"><div className="h-3 rounded-full bg-emerald-600" style={{ width: `${(m.total / maxVentas) * 100}%` }} /></div>
-              </div>)}
+              {ventasMensuales.map((m) => (
+                <div key={`${m.year}-${m.month}`}>
+                  <div className="mb-1 flex justify-between text-sm">
+                    <span className="capitalize">
+                      {m.label} {m.year}
+                    </span>
+                    <b>{dinero(m.total)}</b>
+                  </div>
+                  <div className="h-3 rounded-full bg-slate-100">
+                    <div
+                      className="h-3 rounded-full bg-emerald-600"
+                      style={{ width: `${(m.total / maxVentas) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
           </section>
 
           <section className="rounded-xl border bg-white p-5">
             <h3 className="font-bold">Cantidad de pedidos por mes</h3>
             <div className="mt-5 space-y-3">
-              {pedidosMensuales.map((m) => <div key={`${m.year}-${m.month}`}>
-                <div className="mb-1 flex justify-between text-sm"><span className="capitalize">{m.label} {m.year}</span><b>{m.total}</b></div>
-                <div className="h-3 rounded-full bg-slate-100"><div className="h-3 rounded-full bg-sky-600" style={{ width: `${(m.total / maxPedidos) * 100}%` }} /></div>
-              </div>)}
+              {pedidosMensuales.map((m) => (
+                <div key={`${m.year}-${m.month}`}>
+                  <div className="mb-1 flex justify-between text-sm">
+                    <span className="capitalize">
+                      {m.label} {m.year}
+                    </span>
+                    <b>{m.total}</b>
+                  </div>
+                  <div className="h-3 rounded-full bg-slate-100">
+                    <div
+                      className="h-3 rounded-full bg-sky-600"
+                      style={{ width: `${(m.total / maxPedidos) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
           </section>
 
           <section className="rounded-xl border bg-white p-5">
             <h3 className="font-bold">Plantas más solicitadas</h3>
-            <p className="mt-1 text-xs text-slate-500">Unidades incluidas en pedidos no cancelados.</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Unidades incluidas en pedidos no cancelados.
+            </p>
             <div className="mt-5 space-y-3">
-              {topPlantas.length ? topPlantas.map(([nombre, cantidad]) => <div key={nombre}>
-                <div className="mb-1 flex justify-between gap-3 text-sm"><span className="truncate">{nombre}</span><b>{cantidad}</b></div>
-                <div className="h-3 rounded-full bg-slate-100"><div className="h-3 rounded-full bg-violet-600" style={{ width: `${(cantidad / maxVendidos) * 100}%` }} /></div>
-              </div>) : <p className="text-sm text-slate-500">Aún no hay ventas registradas.</p>}
+              {topPlantas.length ? (
+                topPlantas.map(([nombre, cantidad]) => (
+                  <div key={nombre}>
+                    <div className="mb-1 flex justify-between gap-3 text-sm">
+                      <span className="truncate">{nombre}</span>
+                      <b>{cantidad}</b>
+                    </div>
+                    <div className="h-3 rounded-full bg-slate-100">
+                      <div
+                        className="h-3 rounded-full bg-violet-600"
+                        style={{ width: `${(cantidad / maxVendidos) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-slate-500">
+                  Aún no hay ventas registradas.
+                </p>
+              )}
             </div>
           </section>
 
           <section className="rounded-xl border bg-white p-5">
             <h3 className="font-bold">Estado del inventario</h3>
-            <p className="mt-1 text-xs text-slate-500">Se considera stock bajo cuando hay menos de 5 unidades.</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Se considera stock bajo cuando hay menos de 5 unidades.
+            </p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl bg-red-50 p-4"><p className="text-sm text-red-700">Plantas con stock bajo</p><p className="mt-1 text-2xl font-bold text-red-800">{stockBajo}</p></div>
-              <div className="rounded-xl bg-emerald-50 p-4"><p className="text-sm text-emerald-700">Plantas con stock suficiente</p><p className="mt-1 text-2xl font-bold text-emerald-800">{stockNormal}</p></div>
+              <div className="rounded-xl bg-red-50 p-4">
+                <p className="text-sm text-red-700">Plantas con stock bajo</p>
+                <p className="mt-1 text-2xl font-bold text-red-800">
+                  {stockBajo}
+                </p>
+              </div>
+              <div className="rounded-xl bg-emerald-50 p-4">
+                <p className="text-sm text-emerald-700">
+                  Plantas con stock suficiente
+                </p>
+                <p className="mt-1 text-2xl font-bold text-emerald-800">
+                  {stockNormal}
+                </p>
+              </div>
             </div>
             <div className="mt-4 flex h-4 overflow-hidden rounded-full bg-slate-100">
-              <div className="bg-red-500" style={{ width: `${plantasActivas.length ? (stockBajo / plantasActivas.length) * 100 : 0}%` }} />
-              <div className="bg-emerald-600" style={{ width: `${plantasActivas.length ? (stockNormal / plantasActivas.length) * 100 : 0}%` }} />
+              <div
+                className="bg-red-500"
+                style={{
+                  width: `${plantasActivas.length ? (stockBajo / plantasActivas.length) * 100 : 0}%`,
+                }}
+              />
+              <div
+                className="bg-emerald-600"
+                style={{
+                  width: `${plantasActivas.length ? (stockNormal / plantasActivas.length) * 100 : 0}%`,
+                }}
+              />
             </div>
           </section>
         </div>
@@ -688,9 +806,7 @@ export default function AdminContent({
         <section className="rounded-xl border bg-white p-5">
           <h3 className="font-bold">Seguridad de cuenta</h3>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-600">
-            <li>
-              Contraseña con indicador de fortaleza.
-            </li>
+            <li>Contraseña con indicador de fortaleza.</li>
             <li>
               Bloqueo temporal después de tres intentos fallidos durante 15
               minutos.
@@ -804,11 +920,7 @@ export default function AdminContent({
                 {accesos.map((a) => (
                   <tr key={a.id} className="border-t">
                     <td className="whitespace-nowrap p-3">
-                      {new Date(
-                        new Date(a.fechaHora).getTime() - 4 * 60 * 60 * 1000,
-                      ).toLocaleString("es-BO", {
-                        timeZone: "America/La_Paz",
-                      })}
+                      {String(a.fechaHora)}
                     </td>
 
                     <td className="p-3">
@@ -877,7 +989,11 @@ export default function AdminContent({
           Nombre completo
           <input
             className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 text-sm"
-            value={[usuarioActual?.nombre, usuarioActual?.apellidos].filter(Boolean).join(" ") || "No disponible"}
+            value={
+              [usuarioActual?.nombre, usuarioActual?.apellidos]
+                .filter(Boolean)
+                .join(" ") || "No disponible"
+            }
             readOnly
           />
         </label>
