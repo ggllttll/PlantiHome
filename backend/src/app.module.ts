@@ -23,7 +23,7 @@ import { RecuperacionModule } from './recuperacion/recuperacion.module.js';
       inject: [ConfigService],
       useFactory: (c: ConfigService) => {
         const databaseUrl = c.get<string>('DATABASE_URL');
-        const synchronize = c.get<string>('DB_SYNC', 'true') === 'true';
+        const synchronize = c.get<string>('DB_SYNC', 'false') === 'true';
 
         if (databaseUrl) {
           return {
