@@ -8,11 +8,12 @@ import { AppModule } from './app.module.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix('api');
-  const origenesPermitidos = (
-    process.env.FRONTEND_URL || 'http://localhost:5173'
-  )
-    .split(',')
-    .map((v) => v.trim());
+  const origenesPermitidos = [
+    ...(process.env.FRONTEND_URL || 'http://localhost:5173')
+      .split(',')
+      .map((v) => v.trim()),
+    'https://plantihome-backend.onrender.com',
+  ];
   app.enableCors({
     origin: (origin, callback) => {
       const origenLocal =
