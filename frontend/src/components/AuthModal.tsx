@@ -18,7 +18,6 @@ type Props = {
   ) => void;
 };
 
-
 type GoogleRecaptchaApi = {
   ready: (callback: () => void) => void;
   render: (
@@ -50,8 +49,7 @@ function cargarScriptRecaptcha(): Promise<void> {
     recaptchaScriptPromise = new Promise((resolve, reject) => {
       const script = document.createElement("script");
 
-      script.src =
-        "https://www.google.com/recaptcha/api.js?render=explicit";
+      script.src = "https://www.google.com/recaptcha/api.js?render=explicit";
       script.async = true;
       script.defer = true;
 
@@ -78,8 +76,7 @@ function GoogleRecaptcha({
 }) {
   const contenedor = useRef<HTMLDivElement>(null);
 
-  const siteKey = import.meta.env
-    .VITE_RECAPTCHA_SITE_KEY as string | undefined;
+  const siteKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY as string | undefined;
 
   useEffect(() => {
     let cancelado = false;
@@ -125,8 +122,8 @@ function GoogleRecaptcha({
   if (!siteKey) {
     return (
       <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-        Falta configurar VITE_RECAPTCHA_SITE_KEY en las variables
-        de entorno del frontend.
+        Falta configurar VITE_RECAPTCHA_SITE_KEY en las variables de entorno del
+        frontend.
       </p>
     );
   }
@@ -282,7 +279,8 @@ export default function AuthModal({ open, onClose, onLogin }: Props) {
         setResetToken("");
         setModo("login");
       } else {
-        if (!recaptchaToken) throw new Error("Completa la verificación «No soy un robot».");
+        if (!recaptchaToken)
+          throw new Error("Completa la verificación «No soy un robot».");
         const r = await api<{
           access_token: string;
           usuario: {
@@ -413,7 +411,11 @@ export default function AuthModal({ open, onClose, onLogin }: Props) {
                     type="button"
                     onClick={() => setMostrarPassword((v) => !v)}
                     className="absolute inset-y-0 right-2 text-xs font-semibold text-emerald-700"
-                    aria-label={mostrarPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                    aria-label={
+                      mostrarPassword
+                        ? "Ocultar contraseña"
+                        : "Mostrar contraseña"
+                    }
                   >
                     {mostrarPassword ? "Ocultar" : "👁 Ver"}
                   </button>
@@ -469,14 +471,21 @@ export default function AuthModal({ open, onClose, onLogin }: Props) {
                 {fortaleza}
               </b>
               <span className="block text-slate-500">
-                Usa al menos 8 caracteres y combina mayúsculas, minúsculas, números y símbolos.
+                Usa al menos 8 caracteres y combina mayúsculas, minúsculas,
+                números y símbolos.
               </span>
             </p>
           )}
           {modo === "login" && (
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
-              <p className="mb-2 text-sm font-medium">Verificación de seguridad</p>
-              <GoogleRecaptcha onToken={setRecaptchaToken} reiniciar={reiniciarRecaptcha} />
+              <p className="mb-2 text-sm font-medium">
+                Verificación de seguridad
+              </p>
+              <GoogleRecaptcha
+                key={`${open}-${reiniciarRecaptcha}`}
+                onToken={setRecaptchaToken}
+                reiniciar={reiniciarRecaptcha}
+              />
               <p className="mt-1 text-xs text-slate-500">
                 Este sitio está protegido por Google reCAPTCHA.
               </p>
