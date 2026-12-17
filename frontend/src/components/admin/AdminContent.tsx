@@ -535,10 +535,11 @@ export default function AdminContent({
                       <span className="font-semibold">{p.nombre}</span>
                     </div>
                   </td>
-                  <td className="p-3">{p.categoria || "—"}</td>
+                  
                   <td className="whitespace-nowrap p-3">{dinero(Number(p.precio) || 0)}</td>
                   <td className="p-3">{p.stock}</td>
                   <td className="whitespace-normal p-3">{p.descripcion || "—"}</td>
+                  <td className="p-3">{p.categoria || "—"}</td>
                   <td className="whitespace-normal p-3">{p.riego || "—"}</td>
                   <td className="whitespace-normal p-3">{p.iluminacion || "—"}</td>
                   <td className="whitespace-normal p-3">{p.frecuencia || "—"}</td>
