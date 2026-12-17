@@ -17,7 +17,124 @@ type Props = {
     token: string,
   ) => void;
 };
+
+
 type GoogleRecaptchaApi = {
+  ready: (callback: () => void) => void;
+  render: (
+    container: HTMLElement,
+    options: {
+      sitekey: string;
+      callback: (token: string) => void;
+      "expired-callback"?: () => void;
+      "error-callback"?: () => void;
+    },
+  ) => number;
+  reset: (widgetId?: number) => void;
+};
+
+declare global {
+  interface Window {
+    grecaptcha?: GoogleRecaptchaApi;
+  }
+}
+
+let recaptchaScriptPromise: Promise<void> | null = null;
+
+function cargarScriptRecaptcha(): Promise<void> {
+  if (window.grecaptcha?.ready) {
+    return Promise.resolve();
+  }
+
+  if (!recaptchaScriptPromise) {
+    recaptchaScriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+
+      script.src =
+        "https://www.google.com/recaptcha/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+
+      script.onload = () => resolve();
+
+      script.onerror = () => {
+        recaptchaScriptPromise = null;
+        reject(new Error("No se pudo cargar Google reCAPTCHA."));
+      };
+
+      document.head.appendChild(script);
+    });
+  }
+
+  return recaptchaScriptPromise;
+}
+
+function GoogleRecaptcha({
+  onToken,
+  reiniciar,
+}: {
+  onToken: (token: string) => void;
+  reiniciar: number;
+}) {
+  const contenedor = useRef<HTMLDivElement>(null);
+
+  const siteKey = import.meta.env
+    .VITE_RECAPTCHA_SITE_KEY as string | undefined;
+
+  useEffect(() => {
+    let cancelado = false;
+
+    if (!siteKey || !contenedor.current) return;
+
+    void cargarScriptRecaptcha()
+      .then(() => {
+        const api = window.grecaptcha;
+
+        if (!api) {
+          throw new Error("Google reCAPTCHA no está disponible.");
+        }
+
+        // Esperar a que Google termine de inicializar su API.
+        api.ready(() => {
+          if (cancelado || !contenedor.current) return;
+
+          contenedor.current.innerHTML = "";
+
+          api.render(contenedor.current, {
+            sitekey: siteKey,
+            callback: (token) => onToken(token),
+            "expired-callback": () => onToken(""),
+            "error-callback": () => onToken(""),
+          });
+        });
+      })
+      .catch(() => {
+        if (!cancelado) {
+          onToken("");
+        }
+      });
+
+    return () => {
+      cancelado = true;
+      if (contenedor.current) {
+        contenedor.current.innerHTML = "";
+      }
+    };
+  }, [siteKey, reiniciar, onToken]);
+
+  if (!siteKey) {
+    return (
+      <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+        Falta configurar VITE_RECAPTCHA_SITE_KEY en las variables
+        de entorno del frontend.
+      </p>
+    );
+  }
+
+  return <div ref={contenedor} className="min-h-[78px]" />;
+}
+
+/*type GoogleRecaptchaApi = {
   render: (container: HTMLElement, options: {
     sitekey: string;
     callback: (token: string) => void;
@@ -63,7 +180,7 @@ function GoogleRecaptcha({ onToken, reiniciar }: { onToken: (token: string) => v
   }, [siteKey, reiniciar, onToken]);
   if (!siteKey) return <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Falta configurar VITE_RECAPTCHA_SITE_KEY en las variables de entorno del frontend.</p>;
   return <div ref={contenedor} className="min-h-[78px]" />;
-}
+}*/
 export default function AuthModal({ open, onClose, onLogin }: Props) {
   const [modo, setModo] = useState<
     "login" | "registro" | "recuperar" | "restablecer"
