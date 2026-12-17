@@ -52,20 +52,6 @@ export default function PlantModal({
             />
           </label>
           <label className="text-sm">
-            Categoría
-            <select
-              className={claseInput + " mt-1"}
-              value={form.categoria}
-              onChange={(e) => setForm({ ...form, categoria: e.target.value })}
-            >
-              {categorias
-                .filter((c) => c.activo)
-                .map((c) => (
-                  <option key={c.id}>{c.nombre}</option>
-                ))}
-            </select>
-          </label>
-          <label className="text-sm">
             Precio (Bs) *
             <input
               type="number"
@@ -92,6 +78,22 @@ export default function PlantModal({
               }
               required
             />
+          </label>
+          <label className="text-sm sm:col-span-2">
+            Categoría
+            <select
+              className={claseInput + " mt-1"}
+              value={form.categoria}
+              onChange={(e) => setForm({ ...form, categoria: e.target.value })}
+              required
+            >
+              <option value="">Selecciona una categoría</option>
+              {categorias
+                .filter((c) => c.activo)
+                .map((c) => (
+                  <option key={c.id} value={c.nombre}>{c.nombre}</option>
+                ))}
+            </select>
           </label>
           <label className="text-sm sm:col-span-2">
             Imagen de la planta

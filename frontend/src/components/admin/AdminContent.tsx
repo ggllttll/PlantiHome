@@ -496,52 +496,64 @@ export default function AdminContent({
     return (
       <>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-slate-600">Administra el catálogo.</p>
+          <p className="text-sm text-slate-600">
+            Consulta todos los datos de las plantas. Desliza horizontalmente para ver las demás columnas.
+          </p>
           <button className={claseBoton} onClick={onNuevaPlanta}>
             + Nueva planta
           </button>
         </div>
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[1900px] table-auto text-left text-sm">
             <thead className="bg-emerald-50 text-emerald-950">
               <tr>
-                <th className="p-3">Planta</th>
-                <th className="p-3">Categoría</th>
-                <th className="p-3">Precio</th>
-                <th className="p-3">Stock</th>
-                <th className="p-3">Estado</th>
-                <th className="p-3">Acciones</th>
+                <th className="min-w-[70px] p-3">ID</th>
+                <th className="sticky left-0 z-20 min-w-[220px] bg-emerald-50 p-3">Planta</th>
+                <th className="min-w-[150px] p-3">Categoría</th>
+                <th className="min-w-[110px] p-3">Precio</th>
+                <th className="min-w-[90px] p-3">Stock</th>
+                <th className="min-w-[280px] p-3">Descripción</th>
+                <th className="min-w-[220px] p-3">Riego</th>
+                <th className="min-w-[220px] p-3">Iluminación</th>
+                <th className="min-w-[220px] p-3">Frecuencia de riego</th>
+                <th className="min-w-[220px] p-3">Ubicación recomendada</th>
+                <th className="min-w-[280px] p-3">Recomendaciones</th>
+                <th className="sticky right-0 z-20 min-w-[170px] bg-emerald-50 p-3">Acciones</th>
               </tr>
             </thead>
             <tbody>
               {plantas.map((p) => (
-                <tr key={p.id} className="border-t border-slate-100">
-                  <td className="p-3">
+                <tr key={p.id} className="border-t border-slate-100 align-top">
+                  <td className="p-3">{p.id}</td>
+                  <td className="sticky left-0 z-10 bg-white p-3">
                     <div className="flex items-center gap-3">
                       <img
                         src={p.imagen}
-                        className="h-11 w-11 rounded-lg object-cover"
-                        alt=""
+                        className="h-12 w-12 shrink-0 rounded-lg object-cover"
+                        alt={p.nombre}
                       />
                       <span className="font-semibold">{p.nombre}</span>
                     </div>
                   </td>
-                  <td className="p-3">{p.categoria}</td>
-                  <td className="p-3">{dinero(p.precio)}</td>
+                  <td className="p-3">{p.categoria || "—"}</td>
+                  <td className="whitespace-nowrap p-3">{dinero(Number(p.precio) || 0)}</td>
                   <td className="p-3">{p.stock}</td>
-                  <td className="p-3">
-                    <span className="text-emerald-700">Activa</span>
-                  </td>
-                  <td className="p-3">
-                    <div className="flex gap-2">
+                  <td className="whitespace-normal p-3">{p.descripcion || "—"}</td>
+                  <td className="whitespace-normal p-3">{p.riego || "—"}</td>
+                  <td className="whitespace-normal p-3">{p.iluminacion || "—"}</td>
+                  <td className="whitespace-normal p-3">{p.frecuencia || "—"}</td>
+                  <td className="whitespace-normal p-3">{p.ubicacion || "—"}</td>
+                  <td className="whitespace-normal p-3">{p.recomendaciones || "—"}</td>
+                  <td className="sticky right-0 z-10 bg-white p-3">
+                    <div className="flex flex-col gap-2">
                       <button
-                        className="rounded-md border px-2 py-1"
+                        className="rounded-md border px-3 py-1.5 text-left"
                         onClick={() => onEditarPlanta(p)}
                       >
                         Editar
                       </button>
                       <button
-                        className="rounded-md border border-red-200 px-2 py-1 text-red-600"
+                        className="rounded-md border border-red-200 px-3 py-1.5 text-left text-red-600"
                         onClick={() => onEliminarPlanta(p.id)}
                       >
                         Eliminar

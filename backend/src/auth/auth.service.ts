@@ -4,6 +4,7 @@ import {
   BadRequestException,
   HttpException,
   HttpStatus,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -15,10 +16,8 @@ import { LogsService } from '../logs/logs.service.js';
 import { Rol } from '../roles/entities/rol.entity.js';
 import { Cliente } from '../clientes/entities/cliente.entity.js';
 import { RecuperacionContrasena } from '../recuperacion/entities/recuperacion.entity.js';
-type Captcha = { respuesta: string; expira: number };
 @Injectable()
 export class AuthService {
-  private captchas = new Map<string, Captcha>();
   constructor(
     @InjectRepository(Usuario) private users: Repository<Usuario>,
     private logs: LogsService,
@@ -28,39 +27,28 @@ export class AuthService {
     private recuperaciones: Repository<RecuperacionContrasena>,
     private jwt: JwtService,
   ) {}
-  crearCaptcha() {
-    for (const [id, captcha] of this.captchas)
-      if (captcha.expira < Date.now()) this.captchas.delete(id);
-    const caracteres = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    const respuesta = Array.from(
-      { length: 5 },
-      () => caracteres[Math.floor(Math.random() * caracteres.length)],
-    ).join('');
-    const id = randomBytes(16).toString('hex');
-    this.captchas.set(id, { respuesta, expira: Date.now() + 300000 });
-    const colores = ['#14532d', '#166534', '#064e3b', '#365314', '#1e3a8a'];
-    const textos = respuesta
-      .split('')
-      .map(
-        (letra, i) =>
-          `<text x="${25 + i * 34}" y="${38 + (i % 2 ? 5 : -3)}" transform="rotate(${(i % 2 ? 1 : -1) * (8 + (i % 3) * 5)} ${25 + i * 34} 32)" fill="${colores[i % colores.length]}" font-size="27" font-family="Georgia,serif" font-weight="bold">${letra}</text>`,
-      )
-      .join('');
-    const lineas = Array.from(
-      { length: 7 },
-      (_, i) =>
-        `<path d="M${i * 27} ${8 + ((i * 13) % 48)} Q${45 + i * 9} ${55 - ((i * 7) % 35)} ${210 - i * 11} ${12 + ((i * 9) % 42)}" stroke="${colores[i % colores.length]}" stroke-opacity=".35" stroke-width="${i % 2 ? 2 : 1}" fill="none"/>`,
-    ).join('');
-    const puntos = Array.from(
-      { length: 38 },
-      (_, i) =>
-        `<circle cx="${(i * 47) % 210}" cy="${(i * 19) % 60}" r="1.2" fill="#64748b" opacity=".45"/>`,
-    ).join('');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="210" height="64" viewBox="0 0 210 64"><defs><linearGradient id="f" x2="1" y2="1"><stop stop-color="#ecfccb"/><stop offset=".5" stop-color="#d1fae5"/><stop offset="1" stop-color="#dcfce7"/></linearGradient><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2"/><feColorMatrix values="0 0 0 0 0.2 0 0 0 0 0.4 0 0 0 0 0.2 0 0 0 .08 0"/></filter></defs><rect width="210" height="64" rx="9" fill="url(#f)"/><rect width="210" height="64" rx="9" filter="url(#n)" opacity=".22"/>${lineas}${puntos}${textos}</svg>`;
-    return {
-      captchaId: id,
-      imagen: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`,
-    };
+  private async verificarRecaptcha(token: string, ip: string) {
+    const secret = process.env.RECAPTCHA_SECRET_KEY;
+    if (!secret) {
+      throw new ServiceUnavailableException(
+        'Google reCAPTCHA no está configurado en el servidor.',
+      );
+    }
+    if (!token) throw new UnauthorizedException('Completa el CAPTCHA.');
+    const parametros = new URLSearchParams({ secret, response: token });
+    if (ip && ip !== '::1' && ip !== '127.0.0.1') parametros.set('remoteip', ip);
+    const respuesta = await fetch('https://www.google.com/recaptcha/api/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: parametros.toString(),
+    });
+    if (!respuesta.ok) {
+      throw new UnauthorizedException('No se pudo verificar Google reCAPTCHA.');
+    }
+    const resultado = (await respuesta.json()) as { success?: boolean };
+    if (!resultado.success) {
+      throw new UnauthorizedException('La verificación reCAPTCHA no fue válida. Inténtalo nuevamente.');
+    }
   }
   passwordStrength(p: string) {
     let n = 0;
@@ -130,22 +118,11 @@ export class AuthService {
     dto: {
       email: string;
       password: string;
-      captchaId: string;
-      captchaRespuesta: string;
+      recaptchaToken: string;
     },
     meta: { ip: string; browser: string },
   ) {
-    const cap = this.captchas.get(dto.captchaId);
-    this.captchas.delete(dto.captchaId);
-    if (
-      !cap ||
-      cap.expira < Date.now() ||
-      cap.respuesta !==
-        String(dto.captchaRespuesta || '')
-          .trim()
-          .toUpperCase()
-    )
-      throw new UnauthorizedException('CAPTCHA incorrecto o vencido');
+    await this.verificarRecaptcha(dto.recaptchaToken, meta.ip);
     const u = await this.users
       .createQueryBuilder('u')
       .leftJoinAndSelect('u.rol', 'rol')

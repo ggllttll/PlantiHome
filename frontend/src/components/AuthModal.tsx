@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../services/api";
 type Props = {
   open: boolean;
@@ -17,7 +17,53 @@ type Props = {
     token: string,
   ) => void;
 };
-type Captcha = { captchaId: string; imagen: string };
+type GoogleRecaptchaApi = {
+  render: (container: HTMLElement, options: {
+    sitekey: string;
+    callback: (token: string) => void;
+    "expired-callback"?: () => void;
+    "error-callback"?: () => void;
+  }) => number;
+  reset: (widgetId?: number) => void;
+};
+declare global { interface Window { grecaptcha?: GoogleRecaptchaApi } }
+let recaptchaScriptPromise: Promise<void> | null = null;
+function cargarScriptRecaptcha(): Promise<void> {
+  if (window.grecaptcha) return Promise.resolve();
+  if (!recaptchaScriptPromise) {
+    recaptchaScriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://www.google.com/recaptcha/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error("No se pudo cargar Google reCAPTCHA."));
+      document.head.appendChild(script);
+    });
+  }
+  return recaptchaScriptPromise;
+}
+function GoogleRecaptcha({ onToken, reiniciar }: { onToken: (token: string) => void; reiniciar: number }) {
+  const contenedor = useRef<HTMLDivElement>(null);
+  const siteKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY as string | undefined;
+  useEffect(() => {
+    let cancelado = false;
+    if (!siteKey || !contenedor.current) return;
+    void cargarScriptRecaptcha().then(() => {
+      if (cancelado || !contenedor.current || !window.grecaptcha) return;
+      contenedor.current.innerHTML = "";
+      window.grecaptcha.render(contenedor.current, {
+        sitekey: siteKey,
+        callback: onToken,
+        "expired-callback": () => onToken(""),
+        "error-callback": () => onToken(""),
+      });
+    }).catch(() => onToken(""));
+    return () => { cancelado = true; };
+  }, [siteKey, reiniciar, onToken]);
+  if (!siteKey) return <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Falta configurar VITE_RECAPTCHA_SITE_KEY en las variables de entorno del frontend.</p>;
+  return <div ref={contenedor} className="min-h-[78px]" />;
+}
 export default function AuthModal({ open, onClose, onLogin }: Props) {
   const [modo, setModo] = useState<
     "login" | "registro" | "recuperar" | "restablecer"
@@ -33,8 +79,8 @@ export default function AuthModal({ open, onClose, onLogin }: Props) {
   const [mostrarPassword, setMostrarPassword] = useState(false);
   const [mostrarConfirmacion, setMostrarConfirmacion] = useState(false);
   const [resetToken, setResetToken] = useState("");
-  const [captcha, setCaptcha] = useState<Captcha | null>(null);
-  const [respuesta, setRespuesta] = useState("");
+  const [recaptchaToken, setRecaptchaToken] = useState("");
+  const [reiniciarRecaptcha, setReiniciarRecaptcha] = useState(0);
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
@@ -51,8 +97,8 @@ export default function AuthModal({ open, onClose, onLogin }: Props) {
     setMostrarPassword(false);
     setMostrarConfirmacion(false);
     setResetToken("");
-    setCaptcha(null);
-    setRespuesta("");
+    setRecaptchaToken("");
+    setReiniciarRecaptcha((v) => v + 1);
     setMensaje("");
     setError("");
   }
@@ -62,17 +108,8 @@ export default function AuthModal({ open, onClose, onLogin }: Props) {
     onClose();
   }
 
-  async function nuevoCaptcha() {
-    try {
-      setCaptcha(await api<Captcha>("/auth/captcha"));
-      setRespuesta("");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo cargar CAPTCHA");
-    }
-  }
   useEffect(() => {
     limpiarFormulario();
-    if (open) void nuevoCaptcha();
   }, [open]);
   if (!open) return null;
   const puntosFortaleza = [
@@ -111,7 +148,6 @@ export default function AuthModal({ open, onClose, onLogin }: Props) {
         });
         limpiarFormulario();
         setMensaje("Cuenta creada. Ahora inicia sesión.");
-        void nuevoCaptcha();
       } else if (modo === "recuperar") {
         const r = await api<{ mensaje: string }>("/auth/recuperar", {
           method: "POST",
@@ -129,7 +165,7 @@ export default function AuthModal({ open, onClose, onLogin }: Props) {
         setResetToken("");
         setModo("login");
       } else {
-        if (!captcha) throw new Error("CAPTCHA no disponible");
+        if (!recaptchaToken) throw new Error("Completa la verificación «No soy un robot».");
         const r = await api<{
           access_token: string;
           usuario: {
@@ -144,8 +180,7 @@ export default function AuthModal({ open, onClose, onLogin }: Props) {
           body: JSON.stringify({
             email,
             password,
-            captchaId: captcha.captchaId,
-            captchaRespuesta: respuesta.trim().toUpperCase(),
+            recaptchaToken,
           }),
         });
         localStorage.setItem("plantihome_token", r.access_token);
@@ -157,7 +192,10 @@ export default function AuthModal({ open, onClose, onLogin }: Props) {
       setError(
         e instanceof Error ? e.message : "No se pudo completar la operación",
       );
-      if (modo === "login") void nuevoCaptcha();
+      if (modo === "login") {
+        setRecaptchaToken("");
+        setReiniciarRecaptcha((v) => v + 1);
+      }
     } finally {
       setCargando(false);
     }
@@ -320,39 +358,11 @@ export default function AuthModal({ open, onClose, onLogin }: Props) {
           )}
           {modo === "login" && (
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
-              <p className="text-sm font-medium">
-                Escribe las 5 letras y números que aparecen en la imagen:
+              <p className="mb-2 text-sm font-medium">Verificación de seguridad</p>
+              <GoogleRecaptcha onToken={setRecaptchaToken} reiniciar={reiniciarRecaptcha} />
+              <p className="mt-1 text-xs text-slate-500">
+                Este sitio está protegido por Google reCAPTCHA.
               </p>
-              <div className="mt-2 flex flex-wrap items-center gap-3">
-                <img
-                  src={captcha?.imagen}
-                  alt="CAPTCHA con caracteres"
-                  className="h-16 w-[210px] rounded-lg border bg-white object-contain"
-                />
-                <button
-                  type="button"
-                  aria-label="Generar otro CAPTCHA"
-                  className="rounded-lg border bg-white px-3 py-2 text-sm"
-                  onClick={() => void nuevoCaptcha()}
-                >
-                  ↻ Cambiar
-                </button>
-              </div>
-              <input
-                type="text"
-                autoComplete="off"
-                maxLength={5}
-                minLength={5}
-                className="mt-2 w-full rounded-lg border p-2 uppercase tracking-[.35em]"
-                placeholder="CÓDIGO"
-                value={respuesta}
-                onChange={(e) =>
-                  setRespuesta(
-                    e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""),
-                  )
-                }
-                required
-              />
             </div>
           )}
           {error && (
@@ -386,7 +396,8 @@ export default function AuthModal({ open, onClose, onLogin }: Props) {
                 setModo("login");
                 setPassword("");
                 setConfirmPassword("");
-                setRespuesta("");
+                setRecaptchaToken("");
+                setReiniciarRecaptcha((v) => v + 1);
                 setResetToken("");
                 setError("");
                 setMensaje("");
@@ -400,7 +411,8 @@ export default function AuthModal({ open, onClose, onLogin }: Props) {
                 setModo("registro");
                 setPassword("");
                 setConfirmPassword("");
-                setRespuesta("");
+                setRecaptchaToken("");
+                setReiniciarRecaptcha((v) => v + 1);
                 setResetToken("");
                 setError("");
                 setMensaje("");
@@ -414,7 +426,8 @@ export default function AuthModal({ open, onClose, onLogin }: Props) {
                 setModo("recuperar");
                 setPassword("");
                 setConfirmPassword("");
-                setRespuesta("");
+                setRecaptchaToken("");
+                setReiniciarRecaptcha((v) => v + 1);
                 setResetToken("");
                 setError("");
                 setMensaje("");

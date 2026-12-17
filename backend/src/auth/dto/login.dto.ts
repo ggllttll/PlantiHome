@@ -9,9 +9,6 @@ export class LoginDto {
   password: string;
 
   @IsString()
-  captchaId: string;
-
-  @IsString()
-  @MinLength(5)
-  captchaRespuesta: string;
+  @MinLength(1)
+  recaptchaToken: string;
 }
