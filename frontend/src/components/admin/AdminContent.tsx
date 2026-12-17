@@ -934,7 +934,7 @@ export default function AdminContent({
                   <tr key={a.id} className="border-t">
                     <td className="whitespace-nowrap p-3">
                       {new Date(a.fechaHora).toLocaleString("es-BO", {
-                        timeZone: "America/La_Paz",
+                        timeZone: "UTC",
                         hour12: true,
                       })}
                     </td>
