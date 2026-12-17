@@ -509,10 +509,10 @@ export default function AdminContent({
               <tr>
                 <th className="min-w-[70px] p-3">ID</th>
                 <th className="sticky left-0 z-20 min-w-[220px] bg-emerald-50 p-3">Planta</th>
-                <th className="min-w-[150px] p-3">Categoría</th>
                 <th className="min-w-[110px] p-3">Precio</th>
                 <th className="min-w-[90px] p-3">Stock</th>
                 <th className="min-w-[280px] p-3">Descripción</th>
+                <th className="min-w-[150px] p-3">Categoría</th>
                 <th className="min-w-[220px] p-3">Riego</th>
                 <th className="min-w-[220px] p-3">Iluminación</th>
                 <th className="min-w-[220px] p-3">Frecuencia de riego</th>
